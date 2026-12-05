@@ -4,7 +4,7 @@ import { getProfile, setAccountStatus } from "@/lib/data";
 import { getAppUrl, getStripe, isStripeConfigured } from "@/lib/stripe";
 import { PRO_PRICE_CENTS, STANDARD_PRICE_CENTS } from "@/lib/plans";
 import type { PlanTier } from "@/lib/types";
-
+export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   if (!isStripeConfigured()) {
     return NextResponse.json(
