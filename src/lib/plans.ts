@@ -6,7 +6,12 @@ export const STANDARD_PRICE_USD = 9;
 export const STANDARD_PRICE_CENTS = STANDARD_PRICE_USD * 100;
 
 export const TRIAL_DAYS = 14;
-
+export const FREE_LIMITS = {
+  maxProjects: 3,
+  maxTasksPerProject: 10,
+  maxTemplates: 3,
+  trialDays: TRIAL_DAYS,
+};
 /** Accounts that can use everything without limits. */
 export const UNLIMITED_STATUSES: AccountStatus[] = [
   "trialing",
