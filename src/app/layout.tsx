@@ -6,7 +6,7 @@ import GlobalClientEffects from "@/components/GlobalClientEffects";
 import { AppProviders } from "@/components/providers/AppProviders";
 
 import "./globals.css";
-
+export const dynamic = "force-dynamic";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
