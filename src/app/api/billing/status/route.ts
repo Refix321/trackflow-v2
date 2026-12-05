@@ -1,7 +1,19 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/server";
-import { getProfile } from "@/lib/data";
+import { getProfile, tierToAccountStatus, setAccountStatus } from "@/lib/data";
 import { getStripe } from "@/lib/stripe";
+import type { PlanTier } from "@/lib/types";
+
+function readTier(subscription: Record<string, unknown>): PlanTier {
+  // Price metadata decides the tier; default to standard.
+  const items = subscription.items as Record<string, unknown> | undefined;
+  const data = items?.data as
+    | { price?: { metadata?: { tier?: string }; nickname?: string } }[]
+    | undefined;
+  const price = data?.[0]?.price;
+  const tier = price?.metadata?.tier ?? price?.nickname;
+  return tier === "pro" ? "pro" : "standard";
+}
 
 export async function GET(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
@@ -36,20 +48,11 @@ export async function GET(request: Request) {
 
       const latest = subscriptions.data[0];
       if (latest) {
-        const nextStatus =
-          latest.status === "active" || latest.status === "trialing"
-            ? "active"
-            : latest.status === "canceled"
-              ? "canceled"
-              : "free";
-
-        if (nextStatus !== profile.subscription_status) {
-          await supabaseAdmin
-            .from("users")
-            .update({ subscription_status: nextStatus })
-            .eq("id", user.id);
-
-          profile.subscription_status = nextStatus;
+        const tier = readTier(latest as unknown as Record<string, unknown>);
+        const nextStatus = tierToAccountStatus(latest.status, tier);
+        if (nextStatus !== profile.account_status) {
+          await setAccountStatus(user.id, nextStatus);
+          profile.account_status = nextStatus;
         }
       }
     } catch {
@@ -58,7 +61,8 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json({
-    subscription_status: profile.subscription_status,
+    account_status: profile.account_status,
+    trial_ends_at: profile.trial_ends_at,
     billing_customer_id: profile.billing_customer_id,
   });
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/server";
 import { listProjects, listRevenueLogs, listTasks, getProfile } from "@/lib/data";
 import { canExport } from "@/lib/plans";
+import type { AccountStatus } from "@/lib/types";
 
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "profile_not_found" }, { status: 404 });
   }
 
-  if (!canExport(profile.subscription_status)) {
+  if (!canExport(profile.account_status as AccountStatus)) {
     return NextResponse.json({ error: "upgrade_required" }, { status: 403 });
   }
 

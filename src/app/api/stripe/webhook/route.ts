@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/server";
-import { setSubscriptionStatus } from "@/lib/data";
+import { setAccountStatus, tierToAccountStatus } from "@/lib/data";
 import { getStripe } from "@/lib/stripe";
+import type { PlanTier } from "@/lib/types";
 
 const CUSTOMER_ID_FIELDS = ["customer", "customer_id"] as const;
 
@@ -15,6 +16,20 @@ function readCustomerId(object: Record<string, unknown>): string | null {
     }
   }
   return null;
+}
+
+function readTier(object: Record<string, unknown>): PlanTier {
+  const metadata = object.metadata as Record<string, unknown> | undefined;
+  if (metadata?.tier === "pro") return "pro";
+  if (metadata?.tier === "standard") return "standard";
+
+  // Fall back to the price metadata on subscription objects.
+  const items = object.items as Record<string, unknown> | undefined;
+  const data = items?.data as
+    | { price?: { metadata?: { tier?: string } } }[]
+    | undefined;
+  const tier = data?.[0]?.price?.metadata?.tier;
+  return tier === "pro" ? "pro" : "standard";
 }
 
 async function findUserIdByCustomer(customerId: string): Promise<string | null> {
@@ -73,9 +88,10 @@ export async function POST(request: Request) {
         const userId = await findUserIdByMetadata(session);
         const customerId = readCustomerId(session);
         if (userId) {
-          await setSubscriptionStatus(
+          const tier = readTier(session);
+          await setAccountStatus(
             userId,
-            "active",
+            tier === "pro" ? "active_pro" : "active_standard",
             customerId ?? undefined
           );
         }
@@ -85,18 +101,16 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         const subscription = event.data.object as unknown as Record<string, unknown>;
-        const status = String(subscription.status ?? "");
         const userId = await findUserIdByMetadata(subscription);
         const customerId = readCustomerId(subscription);
 
         if (userId) {
-          const nextStatus =
-            status === "active" || status === "trialing"
-              ? "active"
-              : status === "canceled"
-                ? "canceled"
-                : "free";
-          await setSubscriptionStatus(userId, nextStatus, customerId ?? undefined);
+          const tier = readTier(subscription);
+          const nextStatus = tierToAccountStatus(
+            String(subscription.status ?? ""),
+            tier
+          );
+          await setAccountStatus(userId, nextStatus, customerId ?? undefined);
         }
         break;
       }
@@ -106,7 +120,7 @@ export async function POST(request: Request) {
         const userId = await findUserIdByMetadata(subscription);
         const customerId = readCustomerId(subscription);
         if (userId) {
-          await setSubscriptionStatus(userId, "canceled", customerId ?? undefined);
+          await setAccountStatus(userId, "canceled", customerId ?? undefined);
         }
         break;
       }
@@ -117,7 +131,13 @@ export async function POST(request: Request) {
         const userId = await findUserIdByMetadata(invoice);
         const customerId = readCustomerId(invoice);
         if (userId) {
-          await setSubscriptionStatus(userId, "active", customerId ?? undefined);
+          // Tier comes from the subscription; use customer lookup as fallback.
+          const tier = readTier(invoice);
+          await setAccountStatus(
+            userId,
+            tier === "pro" ? "active_pro" : "active_standard",
+            customerId ?? undefined
+          );
         }
         break;
       }
@@ -126,7 +146,7 @@ export async function POST(request: Request) {
         const invoice = event.data.object as unknown as Record<string, unknown>;
         const userId = await findUserIdByMetadata(invoice);
         if (userId) {
-          await setSubscriptionStatus(userId, "free");
+          await setAccountStatus(userId, "trial_expired");
         }
         break;
       }

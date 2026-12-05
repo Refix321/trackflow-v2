@@ -1,6 +1,15 @@
+export type AccountStatus =
+  | "trialing"
+  | "active_standard"
+  | "active_pro"
+  | "trial_expired"
+  | "canceled";
+
 export type SubscriptionStatus = "free" | "active" | "canceled";
 export type ProjectStatus = "planning" | "in_progress" | "launched";
 export type TaskPriority = "low" | "medium" | "high";
+
+export type PlanTier = "standard" | "pro";
 
 export interface Profile {
   id: string;
@@ -9,6 +18,9 @@ export interface Profile {
   preferred_language: string;
   subscription_status: SubscriptionStatus;
   billing_customer_id: string | null;
+  account_status: AccountStatus;
+  trial_started_at: string | null;
+  trial_ends_at: string | null;
   created_at: string;
 }
 
@@ -53,4 +65,7 @@ export interface Template {
   created_at: string;
 }
 
-export const ACTIVE_PROJECT_STATUSES: ProjectStatus[] = ["planning", "in_progress"];
+export const ACTIVE_PROJECT_STATUSES: ProjectStatus[] = [
+  "planning",
+  "in_progress",
+];

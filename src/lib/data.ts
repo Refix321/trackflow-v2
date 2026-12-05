@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/server";
 import type {
+  AccountStatus,
   Profile,
   Project,
   ProjectStatus,
@@ -8,17 +9,18 @@ import type {
   Template,
 } from "./types";
 
+const PROFILE_COLUMNS =
+  "id,email,name,preferred_language,subscription_status,billing_customer_id,account_status,trial_started_at,trial_ends_at,created_at";
+
 export async function getProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select(
-      "id,email,name,preferred_language,subscription_status,billing_customer_id,created_at"
-    )
+    .select(PROFILE_COLUMNS)
     .eq("id", userId)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return data as Profile | null;
+  return (data as Profile | null) ?? null;
 }
 
 export async function listProjects(userId: string): Promise<Project[]> {
@@ -113,12 +115,36 @@ export async function updateProfileName(
   if (error) throw new Error(error.message);
 }
 
-export async function setSubscriptionStatus(
+/**
+ * Maps a Stripe subscription state onto the two-tier model.
+ * `tier` comes from the subscription's price metadata.
+ */
+export function tierToAccountStatus(
+  stripeStatus: string,
+  tier: "standard" | "pro"
+): AccountStatus {
+  if (stripeStatus === "active" || stripeStatus === "trialing") {
+    return tier === "pro" ? "active_pro" : "active_standard";
+  }
+  if (stripeStatus === "canceled") return "canceled";
+  return "trial_expired";
+}
+
+export async function setAccountStatus(
   userId: string,
-  status: Profile["subscription_status"],
+  status: AccountStatus,
   billingCustomerId?: string | null
 ): Promise<void> {
-  const patch: Record<string, unknown> = { subscription_status: status };
+  const patch: Record<string, unknown> = { account_status: status };
+
+  // Keep the legacy column in sync for older API consumers.
+  patch.subscription_status =
+    status === "active_standard" || status === "active_pro"
+      ? "active"
+      : status === "canceled"
+        ? "canceled"
+        : "free";
+
   if (billingCustomerId !== undefined) {
     patch.billing_customer_id = billingCustomerId;
   }
@@ -129,4 +155,15 @@ export async function setSubscriptionStatus(
     .eq("id", userId);
 
   if (error) throw new Error(error.message);
+}
+
+/** Legacy wrapper retained for existing route code paths. */
+export async function setSubscriptionStatus(
+  userId: string,
+  status: Profile["subscription_status"],
+  billingCustomerId?: string | null
+): Promise<void> {
+  const mapped: AccountStatus =
+    status === "active" ? "active_pro" : status === "canceled" ? "canceled" : "trial_expired";
+  await setAccountStatus(userId, mapped, billingCustomerId);
 }
