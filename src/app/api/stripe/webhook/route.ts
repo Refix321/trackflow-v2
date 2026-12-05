@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/server";
 import { setAccountStatus, tierToAccountStatus } from "@/lib/data";
 import { getStripe } from "@/lib/stripe";
 import type { PlanTier } from "@/lib/types";
-
+export const dynamic = "force-dynamic";
 const CUSTOMER_ID_FIELDS = ["customer", "customer_id"] as const;
 
 function readCustomerId(object: Record<string, unknown>): string | null {
