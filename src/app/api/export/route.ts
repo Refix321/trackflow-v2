@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/server";
 import { listProjects, listRevenueLogs, listTasks, getProfile } from "@/lib/data";
 import { canExport } from "@/lib/plans";
 import type { AccountStatus } from "@/lib/types";
-
+export const dynamic = "force-dynamic";
 function csvCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   const text = String(value);
