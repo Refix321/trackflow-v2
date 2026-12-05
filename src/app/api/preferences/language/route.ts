@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/integrations/supabase/server";
 import { updatePreferredLanguage } from "@/lib/data";
 import { isLocale } from "@/i18n/config";
-
+export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   const authorization = request.headers.get("authorization") ?? "";
   const token = authorization.replace(/^Bearer\s+/i, "").trim();
