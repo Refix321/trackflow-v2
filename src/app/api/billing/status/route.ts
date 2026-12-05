@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/server";
 import { getProfile, tierToAccountStatus, setAccountStatus } from "@/lib/data";
 import { getStripe } from "@/lib/stripe";
 import type { PlanTier } from "@/lib/types";
-
+export const dynamic = "force-dynamic";
 function readTier(subscription: Record<string, unknown>): PlanTier {
   // Price metadata decides the tier; default to standard.
   const items = subscription.items as Record<string, unknown> | undefined;
